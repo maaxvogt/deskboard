@@ -112,6 +112,7 @@ enum Theme {
     static var tintSpotify: Tint { tint(surface: 0x182A21, light: 0x1E8C55, dark: 0x62C98D) }
     static var tintReminders: Tint { tint(surface: 0x2B2518, light: 0xA87A1C, dark: 0xD3A94E) }
     static var tintMail: Tint { tint(surface: 0x1A2733, light: 0x3577A8, dark: 0x7FB2D9) }
+    static var tintClickUp: Tint { tint(surface: 0x261B2E, light: 0x81479F, dark: 0xBE97D6) }
     static var tintGitHub: Tint { tint(surface: 0x25242C, light: 0x63637A, dark: 0xA2A2B5) }
     static var tintNeutral: Tint { Tint(surface: card, accent: muted) }
 

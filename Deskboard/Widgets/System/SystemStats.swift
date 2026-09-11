@@ -9,11 +9,28 @@ struct SystemSnapshot {
     var diskTotal: Int64 = 0
     var netDownBps: Double = 0
     var netUpBps: Double = 0
+    /// Attached non-internal volumes, sorted by name. Empty when nothing is plugged in.
+    var volumes: [ExternalVolume] = []
 }
 
-/// Samples CPU, memory, disk and network. CPU and network are rates, so the
-/// service keeps the previous sample and diffs.
+/// A mounted volume that is not the internal disk (USB/Thunderbolt drives, SD cards).
+struct ExternalVolume: Identifiable, Equatable {
+    var id: String       // mount path, stable while mounted
+    var name: String
+    var free: Int64
+    var total: Int64
+    var readOnly: Bool
+
+    var usedFraction: Double {
+        guard total > 0 else { return 0 }
+        return 1 - Double(free) / Double(total)
+    }
+}
+
+/// Samples CPU, memory, disk, attached volumes and network. CPU and network are
+/// rates, so the service keeps the previous sample and diffs.
 @Observable
+@MainActor
 final class SystemStats {
     private(set) var snapshot = SystemSnapshot()
 
@@ -85,11 +102,64 @@ final class SystemStats {
     // MARK: Disk
 
     private func sampleDisk() -> (free: Int64, total: Int64)? {
-        guard let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [
-            .volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey,
-        ]), let free = values.volumeAvailableCapacityForImportantUsage,
-            let total = values.volumeTotalCapacity else { return nil }
+        guard let capacity = Self.capacity(of: URL(fileURLWithPath: "/")) else { return nil }
+        return (free: capacity.free, total: capacity.total)
+    }
+
+    /// Free/total bytes of a volume. `…ForImportantUsage` is the number Finder
+    /// shows (it counts purgeable space), but non-APFS volumes report 0 for it —
+    /// an exFAT drive would look full — so fall back to the plain capacity.
+    nonisolated private static func capacity(of url: URL) -> (free: Int64, total: Int64)? {
+        guard let values = try? url.resourceValues(forKeys: [
+            .volumeAvailableCapacityForImportantUsageKey,
+            .volumeAvailableCapacityKey,
+            .volumeTotalCapacityKey,
+        ]), let total = values.volumeTotalCapacity, total > 0 else { return nil }
+        let important = values.volumeAvailableCapacityForImportantUsage ?? 0
+        let free = important > 0 ? important : Int64(values.volumeAvailableCapacity ?? 0)
         return (free: free, total: Int64(total))
+    }
+
+    // MARK: External volumes
+
+    /// Enumerating volumes calls statfs on each mount, which can block if a drive
+    /// is spun down or stalled — so it runs off the main actor and on its own,
+    /// slower cadence than the CPU/network sampling.
+    func sampleVolumes() async {
+        if Demo.active {
+            snapshot.volumes = Demo.system.volumes
+            return
+        }
+        let volumes = await Task.detached(priority: .utility) { Self.externalVolumes() }.value
+        if snapshot.volumes != volumes { snapshot.volumes = volumes }
+    }
+
+    nonisolated private static func externalVolumes() -> [ExternalVolume] {
+        let keys: [URLResourceKey] = [
+            .volumeNameKey, .volumeIsInternalKey, .volumeIsLocalKey, .volumeIsBrowsableKey,
+            .volumeIsReadOnlyKey, .volumeAvailableCapacityForImportantUsageKey,
+            .volumeAvailableCapacityKey, .volumeTotalCapacityKey,
+        ]
+        let mounted = FileManager.default.mountedVolumeURLs(
+            includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
+
+        return mounted.compactMap { url -> ExternalVolume? in
+            guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
+            // External = attached physical media: not the internal disk, not a
+            // network share, and visible in Finder (skipHiddenVolumes already
+            // drops nobrowse mounts such as the simulator's disk image).
+            guard values.volumeIsInternal == false,
+                  values.volumeIsLocal == true,
+                  values.volumeIsBrowsable == true,
+                  let capacity = capacity(of: url) else { return nil }
+            return ExternalVolume(
+                id: url.path,
+                name: values.volumeName ?? url.lastPathComponent,
+                free: capacity.free,
+                total: capacity.total,
+                readOnly: values.volumeIsReadOnly ?? false)
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     // MARK: Network
@@ -131,6 +201,12 @@ enum ByteFormat {
 
     static func size(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .memory)
+    }
+
+    /// Disks are advertised and shown by Finder in decimal units — a 2 TB drive
+    /// should read "2 TB", not "1.82 TB".
+    static func disk(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
     static func rate(_ bytesPerSecond: Double) -> String {

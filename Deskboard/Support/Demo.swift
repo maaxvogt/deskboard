@@ -49,7 +49,13 @@ enum Demo {
         diskFree: 412_000_000_000,
         diskTotal: 1_000_000_000_000,
         netDownBps: 1_540_000,
-        netUpBps: 220_000)
+        netUpBps: 220_000,
+        volumes: [
+            ExternalVolume(id: "/Volumes/Archive", name: "Archive 4TB",
+                           free: 1_240_000_000_000, total: 4_000_000_000_000, readOnly: false),
+            ExternalVolume(id: "/Volumes/Backup", name: "Time Machine",
+                           free: 180_000_000_000, total: 2_000_000_000_000, readOnly: false),
+        ])
 
     // MARK: - Batteries
 
@@ -177,6 +183,28 @@ enum Demo {
         ]
     }
 
+    // MARK: - ClickUp
+
+    static let clickUpWorkspaceID = "9000000"
+
+    static var clickUpMessages: [ClickUpMessage] {
+        func message(_ id: Int, _ author: String, _ text: String, _ label: String?,
+                     minutesAgo: Double, unread: Bool = true) -> ClickUpMessage {
+            ClickUpMessage(
+                id: "m\(id)", channelID: "c\(id)", channelLabel: label, author: author,
+                text: text, date: ago(minutes: minutesAgo), unread: unread)
+        }
+        return [
+            message(1, "Sarah Lindqvist", "Can you take a look at order 4412 before noon?",
+                    "Order Management", minutesAgo: 8),
+            message(2, "Jonas Weber", "Approval is out, you are good to go 👍", nil, minutesAgo: 34),
+            message(3, "Mira Kalb", "Banner assets are in the shared drive now",
+                    "Discount Campaign", minutesAgo: 96),
+            message(4, "Tobias Renk", "Standup moved to 10:15 tomorrow", "Group DM", minutesAgo: 140),
+            message(5, "Elena Fischer", "Thanks for the quick fix!", nil, minutesAgo: 210, unread: false),
+        ]
+    }
+
     // MARK: - GitHub
 
     static let pullRequests = [
@@ -185,11 +213,26 @@ enum Demo {
         GitHubPR(id: 3, title: "Heal stale locks on begin", repo: "status-api", number: 17, updated: Date().addingTimeInterval(-50 * 3600)),
     ]
 
-    static let githubEvents = [
-        GitHubEvent(id: "e1", text: "3 commits — Appearance modes (Light/Dark/Dark Color)", repo: "deskboard", date: Date().addingTimeInterval(-2 * 3600)),
-        GitHubEvent(id: "e2", text: "Pushed to main", repo: "status-api", date: Date().addingTimeInterval(-5 * 3600)),
-        GitHubEvent(id: "e3", text: "PR opened", repo: "notes-backend", date: Date().addingTimeInterval(-26 * 3600)),
-        GitHubEvent(id: "e4", text: "Created branch", repo: "deskboard", date: Date().addingTimeInterval(-30 * 3600)),
-        GitHubEvent(id: "e5", text: "Release published", repo: "status-api", date: Date().addingTimeInterval(-3 * 86400)),
-    ]
+    static var localRepos: [LocalRepo] {
+        func repo(_ name: String, _ branch: String, _ sync: LocalRepo.Sync, changed: Int = 0) -> LocalRepo {
+            LocalRepo(path: "/Users/demo/Code/" + name, name: name, branch: branch,
+                      sync: sync, changedFiles: changed)
+        }
+        return [
+            repo("deskboard", "main", .ahead(3), changed: 2),
+            repo("status-api", "main", .ahead(2)),
+            repo("notes-backend", "feature/reminders", .noRemoteBranch),
+            repo("dashboard-docs", "main", .inSync, changed: 4),
+            repo("infra-scripts", "main", .diverged(ahead: 1, behind: 2)),
+            repo("website", "main", .behind(count: 4)),
+            repo("api-gateway", "main", .inSync),
+            repo("design-tokens", "main", .inSync),
+            repo("kpi-worker", "main", .inSync),
+            repo("mail-mcp", "main", .inSync),
+            repo("storage-worker", "main", .inSync),
+            repo("checklists", "main", .inSync),
+            repo("chat-prototype", "main", .inSync),
+            repo("proxy", "main", .inSync),
+        ]
+    }
 }

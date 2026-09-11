@@ -16,7 +16,14 @@ struct SystemMonitorWidget: View {
 
                 gauge(label: "Disk",
                       fraction: 1 - Double(stats.snapshot.diskFree) / Double(max(stats.snapshot.diskTotal, 1)),
-                      detail: "\(ByteFormat.size(stats.snapshot.diskFree)) free")
+                      detail: "\(ByteFormat.disk(stats.snapshot.diskFree)) free of \(ByteFormat.disk(stats.snapshot.diskTotal))")
+
+                ForEach(stats.snapshot.volumes) { volume in
+                    gauge(label: volume.name,
+                          symbol: volume.readOnly ? "lock" : "externaldrive",
+                          fraction: volume.usedFraction,
+                          detail: "\(ByteFormat.disk(volume.free)) free of \(ByteFormat.disk(volume.total))")
+                }
 
                 HStack(spacing: 16) {
                     networkItem(symbol: "arrow.down", value: ByteFormat.rate(stats.snapshot.netDownBps))
@@ -31,15 +38,30 @@ struct SystemMonitorWidget: View {
                 stats.sample()
             }
         }
+        // Mounts change rarely and probing them is the one sample that can block,
+        // so external volumes get their own, slower loop.
+        .task {
+            while !Task.isCancelled {
+                await stats.sampleVolumes()
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
     }
 
-    private func gauge(label: String, fraction: Double, detail: String) -> some View {
+    private func gauge(label: String, symbol: String? = nil, fraction: Double, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
+            HStack(spacing: 5) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                }
                 Text(label)
                     .font(Theme.caption)
                     .foregroundStyle(Theme.muted)
-                Spacer()
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 6)
                 Text(detail)
                     .font(Theme.caption.monospacedDigit())
                     .foregroundStyle(Theme.text)

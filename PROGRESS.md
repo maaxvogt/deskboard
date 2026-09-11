@@ -4,6 +4,167 @@
 
 ---
 
+## Aktueller Stand (11.9.2026)
+
+**Externe Laufwerke im System-Widget (11.9.2026, uncommittet):** Unter der „Disk"-Zeile
+listet die System-Karte jetzt jedes angesteckte externe Volume als eigenen Balken
+(Laufwerksname + `externaldrive`-Symbol, bei read-only ein Schloss, Detail
+„<frei> free of <gesamt>"). Ohne angesteckte Platte sieht die Karte aus wie vorher.
+
+`Widgets/System/SystemStats.swift`:
+- `ExternalVolume` (id = Mount-Pfad, name, free, total, readOnly, `usedFraction`) und
+  `SystemSnapshot.volumes`.
+- Filter: `mountedVolumeURLs(options: [.skipHiddenVolumes])` + `volumeIsInternal == false`
+  && `volumeIsLocal == true` && `volumeIsBrowsable == true`. **Nicht** über
+  `isRemovable`/`isEjectable` filtern — die LaCie meldet für beide `false`, sie fiele raus.
+  `skipHiddenVolumes` wirft die nobrowse-Mounts (Simulator-DMG) weg; `isLocal` schließt
+  Netzlaufwerke aus (bewusst: „externe Festplatten").
+- **Freier Platz mit Fallback:** `volumeAvailableCapacityForImportantUsage` ist auf
+  Nicht-APFS-Volumes 0 (an der exFAT-LaCie gemessen) → die Platte sähe voll aus. Daher
+  `important > 0 ? important : volumeAvailableCapacity`. Gilt jetzt auch für die interne Disk.
+- `sampleVolumes()` ist `async` und läuft über `Task.detached` **off-main**: `statfs` auf ein
+  schlafendes/hängendes Laufwerk kann blockieren, und `sample()` läuft auf dem MainActor.
+  Deshalb ist `SystemStats` jetzt `@MainActor` (die beiden Statik-Helfer `nonisolated`).
+  Eigener `.task`-Loop im Widget mit 10 s statt der 3 s des CPU/Netz-Samplings.
+- Neu `ByteFormat.disk()` mit `countStyle: .file` (dezimal) für alle Disk-Zeilen — eine
+  2-TB-Platte liest sich sonst als „1,82 TB". Memory bleibt auf `.memory`.
+- Die interne Zeile heißt weiter „Disk" und zeigt jetzt zusätzlich die Gesamtgröße;
+  Externe tragen ihren Volume-Namen (mittig gekürzt bei langen Namen).
+- `Demo.system.volumes`: „Archive 4TB" und „Time Machine" (letztere 91 % voll → roter Balken).
+
+**Verifiziert (11.9.2026):** Build grün (`xcodebuild … BUILD SUCCEEDED`). Demo-Snapshots in
+allen drei Appearances zeigen beide Laufwerkszeilen. Gegen echte Hardware über ein
+`swiftc`-Harness, das `SystemStats.swift` direkt einbindet: 1 externes Volume erkannt,
+„LaCie — 2 TB free of 2 TB (used 0 %)", deckt sich mit `df -H` (47 MB belegt); das
+Simulator-DMG wird korrekt nicht gelistet.
+
+**Offen:** Das Verhalten beim Aus-/Einstecken ist nicht getestet (dafür hätte die Platte
+ausgeworfen werden müssen) — die Liste wird per 10-s-Poll aktualisiert, nicht über
+`NSWorkspace`-Mount-Notifications; nach dem Abziehen steht die Zeile also bis zu 10 s länger.
+
+---
+
+## Aktueller Stand (10.9.2026)
+
+**ClickUp-Widget (10.9.2026, uncommittet):** Zehntes Widget, vierte Spalte zwischen Mail und
+GitHub (`minHeight: 180`). Zeigt **ungelesene Chat-Nachrichten flach über alle Chats**,
+neueste zuerst (Max' Entscheidung; Alternative „pro Kanal gruppiert" verworfen), max. 10
+Zeilen: Absender (fett wenn ungelesen), Textvorschau (2 Zeilen), Kanalname als dritte Zeile
+(bei DMs weggelassen — der Absender benennt den Chat schon, Gruppen-DMs zeigen „Group DM").
+Kopfzeile „n unread" + Refresh-Button, Poll 60 s. **Jede Zeile ist ein Button**: Klick öffnet
+`app.clickup.com/<ws>/v/chat/<channel>?message=<id>` im Standardbrowser (Hover-Highlight über
+`Theme.fill`).
+
+`Widgets/ClickUp/`:
+- `ClickUpAPI.swift` — lesender Client. v2 `GET /api/v2/team` (Workspace-Wahl + `user_id →
+  Name`-Map, weil Chat-Nachrichten nur `user_id` tragen) und `GET /api/v2/user` (eigene ID,
+  um eigene Nachrichten aus der Liste zu werfen), dann v3
+  `GET /api/v3/workspaces/<ws>/chat/channels?limit=100&include_closed=false` und
+  `…/channels/<id>/messages?limit=&content_format=text/plain`. Auth: Personal API Token roh
+  im `Authorization`-Header, **kein `Bearer`** (so erwartet ClickUp `pk_`-Token).
+  Parsing absichtlich tolerant (JSONSerialization, Envelope `data` *oder* Plural-Key,
+  Timestamps als Millis-Zahl/-String oder ISO-8601, `content` als String *oder* Blocklist);
+  Response-Keys einmal pro Start ins os_log (Kategorie `clickup`), Fehler-Bodies gekürzt.
+- `ClickUpWidget.swift` — Service + View. Gelesen werden nur Chats, die `counts.num_unread`
+  bzw. `mention_count` melden (max. 8 Chats parallel im TaskGroup, publiziert wird erst
+  danach — Child-Tasks erben den MainActor nicht). **Fallback:** liefert die Kanalliste
+  überhaupt kein `counts`, zeigt die Karte die jeweils letzte Nachricht der aktivsten Chats
+  statt einer leeren Karte (Logzeile sagt, welcher Modus lief).
+- Settings → Tab „ClickUp": Token (Keychain `clickupToken`) + optionale Workspace-ID
+  (leer = erster Workspace, den der Token sieht; alle sichtbaren Workspaces werden geloggt).
+- Neuer Theme-Token `tintClickUp`, Demo-Fixtures `Demo.clickUpMessages`.
+
+**Nebenfix (10.9.2026): `--demo` liest keinen Keychain mehr.** CLAUDE.md versprach das schon,
+der Code tat es nicht: `AppSettings.init` (und `SpotifyAuth.init`) lasen die Keychain-Items
+auch im Demo-Start. Weil die App nur ad-hoc signiert ist, ändert sich ihre Signatur mit jedem
+Build → macOS fragt pro Item das Login-Passwort, der `--snapshot`-Lauf hing minutenlang an
+einem SecurityAgent-Dialog (live beobachtet). Jetzt liefert `AppSettings.secret()` im
+Demo-Mode `nil`.
+
+**Verifiziert (10.9.2026):** Build grün; Demo-Snapshots in allen drei Appearances zeigen die
+Karte korrekt (Absender/Vorschau/Kanal, „4 unread", Divider, Scroll). `perl -e 'alarm 40;
+exec @ARGV'` als Watchdog um den Snapshot-Aufruf — `timeout` gibt es auf macOS nicht.
+
+**Offen / ungeprüft:**
+1. **Kein Lauf gegen die echte ClickUp-API** — dafür fehlt ein Personal API Token
+   (`pk_…`, ClickUp → Settings → Apps). Ungeprüft sind damit: Envelope-Key der v3-Listen,
+   ob `counts` in der Kanal-Liste überhaupt mitkommt (sonst greift der Fallback), Feldname
+   und Format von `date`/`content`, und ob der Token die Chat-Endpunkte sehen darf.
+   Diagnose danach: `/usr/bin/log show --info --predicate 'subsystem ==
+   "com.maxvogt.deskboard" AND category == "clickup"'` — dort stehen die Response-Keys.
+2. **Deeplink-Form ist geraten.** `app.clickup.com/<ws>/v/chat/<channel>?message=<id>` ist
+   nicht dokumentiert (ClickUp hat keine Permalink-Felder in der Chat-API). Gegen ein echtes
+   „Link kopieren" aus dem ClickUp-Chat abgleichen und ggf. `ClickUpAPI.webURL` anpassen —
+   die Form steht nur dort.
+3. Ungelesen-Status ist abgeleitet: die API liefert `num_unread` pro Kanal, nicht pro
+   Nachricht → die n neuesten fremden Nachrichten eines Kanals gelten als ungelesen.
+4. Threads/Replies (`replies_count`) werden ignoriert; Antworten in einem Thread erscheinen
+   nicht als eigene Zeile.
+
+---
+
+## Aktueller Stand (8.9.2026)
+
+**Reminders-Refresh-Button (8.9.2026):** Kreispfeil in der Titelzeile neben Papierkorb und
+Bereichs-Picker, zieht `refresh()` (Areas + Items) sofort, unabhängig vom 10-s-Poll. Der
+Spinner läuft mindestens 450 ms, sonst blitzt er bei schnellem Round-Trip nur auf. Die
+Affordanz liegt jetzt geteilt in `WidgetCard.swift` als `WidgetRefreshButton` — GitHub und
+Workers nutzen dieselbe. Nebenfix: der Kartentitel bekam `lineLimit(1) + fixedSize`, weil
+„REMINDERS" mit drei Accessory-Controls sonst zweizeilig umbrach.
+
+**GitHub-Widget: Activity → Repository-Abgleich (8.9.2026):** Die Activity-Sektion ist weg
+(`GitHubEvent`, `fetchEvents` gelöscht); stattdessen steht oben `REPOSITORIES` mit
+„<gesamt> · <n> need a push", darunter nur die Repos mit Handlungsbedarf und als Fußzeile
+„<k> repositories in sync". Offene PRs rutschen darunter (max. 4).
+
+Neu `Widgets/GitHub/LocalRepoService.swift`:
+- **Fund:** BFS über die in den Settings gepflegten Scan-Wurzeln (Default `~/Documents`),
+  Tiefe 3, `.git` auf jeder Ebene (verschachtelte Repos zählen mit), Skip-Liste für
+  `node_modules`/`build`/… und keine Symlinks. Anzeigename = Ordnername, bei Namensgleichheit
+  mit Elternordner davor — außer das Elternteil ist selbst eine Scan-Wurzel.
+- **Abgleich:** pro Repo `rev-parse --abbrev-ref HEAD`, `status --porcelain` (Zähler),
+  `ls-remote --heads <remote> refs/heads/<branch>` (**read-only, kein fetch, schreibt nichts
+  in .git**), dann `rev-list --left-right --count <remoteSHA>...HEAD`. Kennt das lokale
+  Objektlager den Remote-SHA nicht, ist der Stand `behind(count: nil)` → „remote ahead".
+  Zustände: inSync / ahead / behind / diverged / noRemoteBranch / noRemote / unreachable.
+- **Tempo:** 12 Repos parallel (netzgebunden — gemessen 6,4 s bei 6, 3,6 s bei 12 für 25
+  Repos). Ergebnisse werden **einlaufend** publiziert (`repos = found` in der Group-Schleife),
+  der Header zählt währenddessen „24/25"; sonst stünde die Karte sekundenlang auf „Scanning…".
+- **Keine Keychain-Prompts (wichtig):** Jeder git-Aufruf läuft mit
+  `-c credential.helper=`, `GIT_TERMINAL_PROMPT=0`, `GIT_ASKPASS`/`SSH_ASKPASS=/usr/bin/true`,
+  `SSH_ASKPASS_REQUIRE=never`, `GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"`
+  und `GIT_OPTIONAL_LOCKS=0`. Grund: Die App ist nur ad-hoc signiert, ihre Signatur ändert
+  sich mit jedem Build — `osxkeychain` fragt dann **pro Repo** das Login-Passwort ab (bei den
+  HTTPS-Remotes live beobachtet). Private HTTPS-Remotes auf github.com bekommen stattdessen
+  das gh-CLI-Token als `http.extraHeader: Authorization: Basic base64(x-access-token:TOKEN)`,
+  übergeben per `GIT_CONFIG_COUNT/KEY_0/VALUE_0` — **Umgebung, nicht argv**, damit das Token
+  nicht in `ps` auftaucht. Der gh-Token-Lookup liegt jetzt geteilt in `GitHubCLI` (NSLock-
+  Cache), `gh` hält sein Token in der eigenen Config und fragt die Keychain nicht.
+- **Zeilen-Layout:** Die Karte ist nur ~230 pt breit, Klartext-Status („branch not pushed ·
+  33 changed") quetscht den Namen auf „…". Deshalb Glyph+Zahl (↑ push, ↓ pull, ✎ uncommitted)
+  mit `fixedSize`, Langform im Tooltip; der Branch hängt als zweiter Textlauf am Namen (sonst
+  bleibt beim Kürzen ein Ein-Zeichen-Stummel stehen) und wird bei main/master weggelassen.
+
+**Workers-Widget (Cloudflare) — gebaut und wieder entfernt (8.9.2026):** Zehntes Widget mit
+Requests/Fehlerquote der letzten 24 h und letztem Deploy pro Script, aus
+`GET /client/v4/accounts/<id>/workers/scripts` plus GraphQL
+`workersInvocationsAdaptiveGroups`. **Auf Max' Entscheidung zurückgebaut**, weil er zwei
+Cloudflare-Accounts nutzt: ein Account-ID-Feld und ein Token reichen dafür nicht, und zwei
+Token einzurichten war ihm die Sache nicht wert. Wenn es je zurückkommt, muss es eine *Liste*
+von Account/Token-Paaren sein (Zeilen dann pro Account gruppiert). Nötig wäre ein
+User-API-Token mit *Account Analytics: Read* + *Workers Scripts: Read*; das
+Wrangler-OAuth-Token taugt nicht (kein `account_analytics`-Scope).
+
+**Verifiziert (8.9.2026):** Build grün; Live-Läufe per `--snapshot` in dark und light zeigen
+25 gefundene Repos, „14 need a push", korrekte ↑/✎-Badges und den Reminders-Refresh-Button;
+`ls-remote` ohne Credential-Helper gegen vier Repos (zwei davon privat, HTTPS) per Hand
+gegengeprüft — liefert dieselben SHAs, ohne Keychain-Abfrage.
+**Harness-Eigenheit:** Der **erste** `--snapshot`-Start nach einem Rebuild liest leere
+UserDefaults (alle Widgets zeigen ihre Settings-Platzhalter); der zweite Start ist korrekt.
+Also nach jedem Build zweimal starten, sonst hält man den leeren Zustand für einen Bug.
+
+---
+
 ## Aktueller Stand (2.9.2026)
 
 **Reminders „Erledigte löschen" (2.9.2026):** Papierkorb-Button in der Titelzeile des

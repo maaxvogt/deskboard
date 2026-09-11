@@ -29,7 +29,14 @@ und die offenen Schritte.
 - Fenster-/Vollbild-Logik nur in `Support/WindowManager.swift` (Auto-Vollbild, Display-Wechsel,
   gemerktes Display). Vollbild ist das native macOS-Vollbild, kein Kiosk-Fenster.
 - Ein Widget = ein Ordner unter `Widgets/` (View + @Observable-Service). Neue Widgets in
-  `DashboardView` einhängen.
+  `DashboardView` einhängen. Manuelles Nachladen über `WidgetRefreshButton` (in
+  `Widgets/WidgetCard.swift`) im `accessory`-Slot, nicht pro Widget neu bauen.
+- Services **nicht** aus einem `withTaskGroup` heraus aktualisieren: Child-Tasks erben den
+  MainActor nicht, die Mutation läuft off-main und die View sieht die Änderung nicht. Im
+  `.task` sequenziell `await`en; blockierende Arbeit (Prozesse) selbst auf eine eigene Queue
+  schieben.
+- Die Karten sind schmal (~230 pt in den Randspalten). Lange Statustexte quetschen den
+  Bezeichner auf „…" — dort Glyph+Zahl nehmen und die Langform in `.help()` legen.
 - Credentials IMMER über `KeychainHelper`, nie in UserDefaults.
 - App ist bewusst NICHT sandboxed (liest `~/.claude/settings.json`, spawnt `ideviceinfo`).
 
@@ -50,6 +57,24 @@ und die offenen Schritte.
   URL-Scheme `deskboard://spotify-callback` (`Deskboard/Info.plist`, wird in die generierte
   Info.plist gemergt; Empfang im `AppDelegate`). Steuerung braucht Premium (403
   `PREMIUM_REQUIRED` → Hinweis im Widget).
+- **GitHub-Widget** ist zweiteilig: offene PRs über die GitHub-Such-API, und der
+  Repository-Abgleich über die **lokale git-CLI** (`Widgets/GitHub/LocalRepoService.swift`).
+  Der Abgleich ist strikt lesend: `ls-remote`, niemals `fetch`, nichts wird in `.git`
+  geschrieben. **Jeder git-Aufruf läuft mit `-c credential.helper=`** — die App ist nur
+  ad-hoc signiert, sonst fragt `osxkeychain` pro Repo das Login-Passwort ab. Credentials für
+  private HTTPS-Remotes kommen als `http.extraHeader` aus dem gh-CLI-Token und werden über
+  `GIT_CONFIG_*` in der Umgebung übergeben, nie als Argument (`ps`). Diese Grenzen nicht
+  aufweichen.
+- **ClickUp-Widget** ↔ ClickUp **Chat API v3** (`/api/v3/workspaces/<ws>/chat/channels` und
+  `…/channels/<id>/messages`) plus v2 `team`/`user` für Workspace, Mitgliedsnamen und die
+  eigene User-ID (Nachrichten tragen nur `user_id`). Auth: **Personal API Token** (`pk_…`,
+  Keychain `clickupToken`), roh im `Authorization`-Header — **kein** `Bearer`-Prefix. Strikt
+  lesend: kein Senden, kein Als-gelesen-Markieren. Die Chat-Endpunkte sind jung, Envelope
+  (`data` vs. Plural-Key) und `counts` können wechseln → Parser tolerant, Response-Keys
+  einmal pro Start ins os_log (Kategorie `clickup`). Fehlen `counts` komplett, zeigt das
+  Widget die letzten Nachrichten der aktivsten Chats statt nichts. Der Klick-Deeplink
+  (`app.clickup.com/<ws>/v/chat/<channel>?message=<id>`) ist **nicht** dokumentiert und
+  steht nur in `ClickUpAPI.webURL` — dort ändern, wenn ClickUp die Web-URL umstellt.
 - **Mail**: eigener minimaler IMAP-Client (`Widgets/Email/IMAPClient.swift`), bewusst ohne
   Fremd-Dependency und nur lesend (EXAMINE statt SELECT).
 
@@ -65,3 +90,5 @@ und die offenen Schritte.
   ggf. mit dem Arbeits-Account eingeloggt → vor Worker-Arbeit `npx wrangler whoami`.
 - Screenshots nur mit Demo-Daten: `Deskboard --demo --appearance=light|dark|darkColor
   --snapshot=/pfad.png` (Fixtures in `Support/Demo.swift`, kein Netz/Keychain/EventKit).
+- Beim Snapshotten: der **erste** Start nach einem Rebuild liest leere UserDefaults (alle
+  Widgets zeigen Settings-Platzhalter) — immer zweimal starten und den zweiten PNG nehmen.

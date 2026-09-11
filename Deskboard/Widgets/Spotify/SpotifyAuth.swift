@@ -39,7 +39,8 @@ final class SpotifyAuth {
     private var pendingState: String?
 
     private init() {
-        isConnected = KeychainHelper.get(Self.refreshTokenKey) != nil
+        // Demo launches never read the keychain (see AppSettings.secret).
+        isConnected = !Demo.active && KeychainHelper.get(Self.refreshTokenKey) != nil
     }
 
     var clientID: String { AppSettings.shared.spotifyClientID.trimmingCharacters(in: .whitespacesAndNewlines) }

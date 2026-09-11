@@ -29,8 +29,10 @@ struct DashboardView: View {
             VStack(spacing: Theme.gridSpacing) {
                 EmailWidget()
                     .frame(maxHeight: .infinity)
+                ClickUpWidget()
+                    .frame(minHeight: 180, maxHeight: .infinity)
                 GitHubWidget()
-                    .frame(maxHeight: .infinity)
+                    .frame(minHeight: 260, maxHeight: .infinity)
             }
         }
         .padding(Theme.gridSpacing)

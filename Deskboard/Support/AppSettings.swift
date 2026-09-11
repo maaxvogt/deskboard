@@ -26,10 +26,23 @@ final class AppSettings {
     // MARK: GitHub
     var githubUser: String { didSet { UserDefaults.standard.set(githubUser, forKey: "githubUser") } }
     var githubToken: String { didSet { KeychainHelper.set(githubToken, for: "githubToken") } }
+    /// Folders scanned (three levels deep) for local clones shown in the GitHub
+    /// widget. Tildes are allowed and expanded when scanning.
+    var repoScanRoots: [String] {
+        didSet { UserDefaults.standard.set(repoScanRoots, forKey: "repoScanRoots") }
+    }
 
     // MARK: inTouch
     var inTouchAPIBase: String { didSet { UserDefaults.standard.set(inTouchAPIBase, forKey: "inTouchAPIBase") } }
     var inTouchKey: String { didSet { KeychainHelper.set(inTouchKey, for: "inTouchKey") } }
+
+    // MARK: ClickUp
+    /// Personal API token (`pk_…`) from ClickUp → Settings → Apps.
+    var clickupToken: String { didSet { KeychainHelper.set(clickupToken, for: "clickupToken") } }
+    /// Workspace to read chats from. Empty = the first one the token can see.
+    var clickupWorkspaceID: String {
+        didSet { UserDefaults.standard.set(clickupWorkspaceID, forKey: "clickupWorkspaceID") }
+    }
 
     // MARK: Spotify
     /// Client ID of the user's own Spotify developer app (PKCE, no secret).
@@ -50,14 +63,17 @@ final class AppSettings {
         // Convenience: the claude-status hooks keep their token in
         // ~/.claude/settings.json (env.CLAUDE_STATUS_TOKEN) — use it as the
         // default so the widget works on first launch.
-        claudeToken = KeychainHelper.get("claudeToken") ?? Self.claudeTokenFromClaudeSettings() ?? ""
+        claudeToken = Self.secret("claudeToken") ?? Self.claudeTokenFromClaudeSettings() ?? ""
         imapHost = d.string(forKey: "imapHost") ?? ""
         imapUser = d.string(forKey: "imapUser") ?? ""
-        imapPassword = KeychainHelper.get("imapPassword") ?? ""
+        imapPassword = Self.secret("imapPassword") ?? ""
         githubUser = d.string(forKey: "githubUser") ?? ""
-        githubToken = KeychainHelper.get("githubToken") ?? ""
+        githubToken = Self.secret("githubToken") ?? ""
+        repoScanRoots = d.stringArray(forKey: "repoScanRoots") ?? ["~/Documents"]
         inTouchAPIBase = d.string(forKey: "inTouchAPIBase") ?? ""
-        inTouchKey = KeychainHelper.get("inTouchKey") ?? ""
+        inTouchKey = Self.secret("inTouchKey") ?? ""
+        clickupToken = Self.secret("clickupToken") ?? ""
+        clickupWorkspaceID = d.string(forKey: "clickupWorkspaceID") ?? ""
         spotifyClientID = d.string(forKey: "spotifyClientID") ?? ""
         weatherPlace = d.string(forKey: "weatherPlace") ?? ""
         // Demo launches pin the appearance and stay windowed; assignments in
@@ -67,6 +83,14 @@ final class AppSettings {
             ?? .auto
         startFullScreen = Demo.active ? false : (d.object(forKey: "startFullScreen") as? Bool ?? true)
         lastDisplayID = d.string(forKey: "lastDisplayID")
+    }
+
+    /// Keychain read that demo launches skip. The app is only ad-hoc signed, so
+    /// its signature changes with every build and macOS then asks for the login
+    /// password once per keychain item — which blocks a `--snapshot` run. Demo
+    /// mode shows fixtures anyway (and is documented as not touching the keychain).
+    private static func secret(_ key: String) -> String? {
+        Demo.active ? nil : KeychainHelper.get(key)
     }
 
     private static func claudeTokenFromClaudeSettings() -> String? {

@@ -29,7 +29,9 @@ struct WidgetCard<Content: View, Accessory: View>: View {
                     .font(.system(size: 11, weight: .semibold))
                     .kerning(0.6)
                     .foregroundStyle(tint.accent)
-                Spacer()
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 6)
                 accessory
             }
             content
@@ -54,6 +56,33 @@ struct WidgetCard<Content: View, Accessory: View>: View {
         case .darkColor:
             shape.fill(tint.surface)
         }
+    }
+}
+
+/// Manual refresh affordance for the card's accessory slot. Spins while the
+/// caller reports work in flight; widgets keep the spinner up for a moment so
+/// a fast round-trip still registers visually.
+struct WidgetRefreshButton: View {
+    let isRefreshing: Bool
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.muted)
+                .rotationEffect(.degrees(isRefreshing ? 360 : 0))
+                .animation(
+                    isRefreshing
+                        ? .linear(duration: 0.8).repeatForever(autoreverses: false)
+                        : .default,
+                    value: isRefreshing)
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 }
 

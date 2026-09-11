@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -9,6 +10,7 @@ struct SettingsView: View {
             mailTab.tabItem { Label("Mail", systemImage: "envelope") }
             githubTab.tabItem { Label("GitHub", systemImage: "chevron.left.forwardslash.chevron.right") }
             inTouchTab.tabItem { Label("inTouch", systemImage: "checklist") }
+            clickUpTab.tabItem { Label("ClickUp", systemImage: "bubble.left.and.bubble.right") }
             spotifyTab.tabItem { Label("Spotify", systemImage: "music.note") }
             generalTab.tabItem { Label("General", systemImage: "gearshape") }
         }
@@ -47,8 +49,53 @@ struct SettingsView: View {
             Text("A classic PAT with repo scope, or a fine-grained token with read access.")
                 .font(Theme.caption)
                 .foregroundStyle(Theme.muted)
+
+            Divider()
+                .padding(.vertical, 6)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Repository folders")
+                    .font(Theme.bodyMedium)
+                    .foregroundStyle(Theme.text)
+                ForEach(Array(settings.repoScanRoots.enumerated()), id: \.element) { index, root in
+                    HStack(spacing: 6) {
+                        Text(root)
+                            .font(Theme.caption)
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                        Spacer(minLength: 8)
+                        Button {
+                            guard index < settings.repoScanRoots.count else { return }
+                            settings.repoScanRoots.remove(at: index)
+                        } label: {
+                            Image(systemName: "minus.circle")
+                                .foregroundStyle(Theme.muted)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Stop scanning this folder")
+                    }
+                }
+                Button("Add folder…", action: addRepositoryFolder)
+                    .controlSize(.small)
+            }
+            Text("Scanned three levels deep for git clones. Each clone is compared with its remote "
+                + "using a read-only git ls-remote — nothing is fetched or written.")
+                .font(Theme.caption)
+                .foregroundStyle(Theme.muted)
         }
         .padding(20)
+    }
+
+    private func addRepositoryFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Add"
+        guard panel.runModal() == .OK, let path = panel.url?.path else { return }
+        guard !settings.repoScanRoots.contains(path) else { return }
+        settings.repoScanRoots.append(path)
     }
 
     private var inTouchTab: some View {
@@ -56,6 +103,19 @@ struct SettingsView: View {
             TextField("API base URL", text: $settings.inTouchAPIBase)
             SecureField("API key", text: $settings.inTouchKey)
             Text("Backend URL and API key, minted in the inTouch app under Settings → App & Media → inTouch API.")
+                .font(Theme.caption)
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(20)
+    }
+
+    private var clickUpTab: some View {
+        Form {
+            SecureField("Personal API token", text: $settings.clickupToken)
+            TextField("Workspace ID (optional)", text: $settings.clickupWorkspaceID)
+            Text("Create the token in ClickUp under Settings → Apps → API Token (starts with pk_); "
+                + "it is stored in the keychain. Leave the workspace empty to use the first one the "
+                + "token can see. The widget only reads chats — it never sends or marks messages.")
                 .font(Theme.caption)
                 .foregroundStyle(Theme.muted)
         }
