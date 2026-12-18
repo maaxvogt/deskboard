@@ -65,6 +65,26 @@ enum Demo {
         DeviceBattery(id: "iphone", name: "iPhone", percent: 91, charging: false),
     ]
 
+    // MARK: - Test devices
+
+    static var testDevices: [TestDevice] {
+        [
+            TestDevice(id: "iphone", holder: "VETO", since: ago(minutes: 40),
+                       purpose: "verify portrait lock on the latest build", requestedBy: nil),
+            TestDevice(id: "moto", holder: "GAP-FILLER", since: ago(minutes: 6),
+                       purpose: "area 02 tab bar pass, dark mode", requestedBy: "VETO"),
+            TestDevice(id: "sim", holder: nil, since: nil, purpose: "", requestedBy: nil),
+            TestDevice(id: "audit-sim", holder: "GAP-FILLER", since: ago(minutes: 95),
+                       purpose: "signed in, feed; interactive session", requestedBy: nil),
+            TestDevice(id: "audit-emu", holder: nil, since: nil, purpose: "", requestedBy: nil),
+        ]
+    }
+
+    static let testDeviceRoles = [
+        TestDeviceRole(id: "VETO", session: "session-12"),
+        TestDeviceRole(id: "GAP-FILLER", session: "session-34"),
+    ]
+
     // MARK: - Claude Code
 
     static var claudeTasks: [ClaudeTask] {
@@ -96,22 +116,6 @@ enum Demo {
     static let usage = ClaudeUsage(
         inputTokens: 120_000, outputTokens: 86_300,
         cacheReadTokens: 3_600_000, cacheCreationTokens: 480_000, sessions: 6)
-
-    // MARK: - Calendar
-
-    static var calendarEntries: [CalendarEntry] {
-        func entry(_ title: String, _ start: Date, _ end: Date, allDay: Bool = false, _ color: NSColor) -> CalendarEntry {
-            CalendarEntry(id: title, title: title, start: start, end: end, isAllDay: allDay, color: color)
-        }
-        return [
-            entry("Team stand-up", day(0, 9, 30), day(0, 9, 45), .systemBlue),
-            entry("Design review: dashboard v2", day(0, 14), day(0, 15), .systemPurple),
-            entry("Dentist", day(1, 8, 15), day(1, 9), .systemRed),
-            entry("1:1 with Sarah", day(1, 11), day(1, 11, 30), .systemBlue),
-            entry("Release planning", day(2, 0), day(3, 0), allDay: true, .systemOrange),
-            entry("Lunch with Jonas", day(3, 12, 30), day(3, 13, 30), .systemGreen),
-        ]
-    }
 
     // MARK: - Spotify
 
@@ -172,14 +176,16 @@ enum Demo {
 
     // MARK: - Mail
 
+    static let webmailBase = "https://mail.example.com"
+
     static var mails: [MailSummary] {
         [
-            MailSummary(id: 6, subject: "Re: Dashboard layout feedback", from: "Sarah Lindqvist", date: ago(minutes: 25), unread: true),
-            MailSummary(id: 5, subject: "[deskboard] PR #2: Appearance modes", from: "GitHub", date: ago(minutes: 70), unread: true),
-            MailSummary(id: 4, subject: "Your certificate expires in 30 days", from: "Apple Developer", date: Date().addingTimeInterval(-3 * 3600), unread: false),
-            MailSummary(id: 3, subject: "Lunch on Friday?", from: "Jonas Weber", date: day(-1, 17, 40), unread: false),
-            MailSummary(id: 2, subject: "API changelog — September", from: "Open-Meteo", date: day(-2, 9, 5), unread: false),
-            MailSummary(id: 1, subject: "Weekly usage summary", from: "Cloudflare", date: day(-3, 6, 0), unread: false),
+            MailSummary(id: 6, uid: 600, subject: "Re: Dashboard layout feedback", from: "Sarah Lindqvist", date: ago(minutes: 25), unread: true),
+            MailSummary(id: 5, uid: 500, subject: "[deskboard] PR #2: Appearance modes", from: "GitHub", date: ago(minutes: 70), unread: true),
+            MailSummary(id: 4, uid: 400, subject: "Your certificate expires in 30 days", from: "Apple Developer", date: Date().addingTimeInterval(-3 * 3600), unread: false),
+            MailSummary(id: 3, uid: 300, subject: "Lunch on Friday?", from: "Jonas Weber", date: day(-1, 17, 40), unread: false),
+            MailSummary(id: 2, uid: 200, subject: "API changelog — September", from: "Open-Meteo", date: day(-2, 9, 5), unread: false),
+            MailSummary(id: 1, uid: 100, subject: "Weekly usage summary", from: "Cloudflare", date: day(-3, 6, 0), unread: false),
         ]
     }
 
@@ -191,7 +197,9 @@ enum Demo {
         func message(_ id: Int, _ author: String, _ text: String, _ label: String?,
                      minutesAgo: Double, unread: Bool = true) -> ClickUpMessage {
             ClickUpMessage(
-                id: "m\(id)", channelID: "c\(id)", channelLabel: label, author: author,
+                id: "m\(id)", channelID: "c\(id)",
+                channelKind: label == nil ? .dm : .channel,
+                channelLabel: label, author: author,
                 text: text, date: ago(minutes: minutesAgo), unread: unread)
         }
         return [

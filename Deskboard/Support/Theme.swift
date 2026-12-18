@@ -107,13 +107,14 @@ enum Theme {
     static var tintToday: Tint { tint(surface: 0x1C2634, light: 0x3D6BB3, dark: 0x82A8DE) }
     static var tintSystem: Tint { tint(surface: 0x172725, light: 0x2E7D74, dark: 0x6FBDB2) }
     static var tintBattery: Tint { tint(surface: 0x1B2A1C, light: 0x2E7D4F, dark: 0x6FBE8E) }
+    static var tintTestDevices: Tint { tint(surface: 0x2A1F1D, light: 0xA2543C, dark: 0xDB8F74) }
     static var tintClaude: Tint { tint(surface: 0x232136, light: 0x5B54B0, dark: 0x9D96DF) }
-    static var tintCalendar: Tint { tint(surface: 0x2D2022, light: 0xB04A44, dark: 0xD98A82) }
     static var tintSpotify: Tint { tint(surface: 0x182A21, light: 0x1E8C55, dark: 0x62C98D) }
     static var tintReminders: Tint { tint(surface: 0x2B2518, light: 0xA87A1C, dark: 0xD3A94E) }
     static var tintMail: Tint { tint(surface: 0x1A2733, light: 0x3577A8, dark: 0x7FB2D9) }
     static var tintClickUp: Tint { tint(surface: 0x261B2E, light: 0x81479F, dark: 0xBE97D6) }
     static var tintGitHub: Tint { tint(surface: 0x25242C, light: 0x63637A, dark: 0xA2A2B5) }
+    static var tintFlywalk: Tint { tint(surface: 0x2A2419, light: 0x9A6B21, dark: 0xD6AC63) }
     static var tintNeutral: Tint { Tint(surface: card, accent: muted) }
 
     private static func tint(surface darkColorSurface: UInt32, light: UInt32, dark: UInt32) -> Tint {

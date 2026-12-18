@@ -3,6 +3,9 @@ import Network
 
 struct MailSummary: Identifiable, Equatable {
     let id: Int // sequence number
+    /// IMAP UID — stable across sessions, unlike the sequence number, and what
+    /// a webmail deep link addresses the message by.
+    let uid: Int
     var subject: String
     var from: String
     var date: Date?
@@ -64,7 +67,7 @@ final class IMAPClient {
 
     private func fetchHeaders(range: String) async throws -> [MailSummary] {
         let tag = nextTag()
-        try await send("\(tag) FETCH \(range) (FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT FROM DATE)])\r\n")
+        try await send("\(tag) FETCH \(range) (UID FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT FROM DATE)])\r\n")
 
         var mails: [MailSummary] = []
         while true {
@@ -75,6 +78,7 @@ final class IMAPClient {
             }
             guard let match = line.firstMatch(of: #/^\* (\d+) FETCH /#) else { continue }
             let seq = Int(match.1) ?? 0
+            let uid = (line.firstMatch(of: /UID (\d+)/).flatMap { Int($0.1) }) ?? 0
             let unread = !line.contains("\\Seen")
 
             // The header block follows as a literal: ... {123}\r\n<123 bytes>
@@ -84,6 +88,7 @@ final class IMAPClient {
             }
             mails.append(MailSummary(
                 id: seq,
+                uid: uid,
                 subject: decodeEncodedWords(headerField("Subject", in: header)) .nonEmpty ?? "(no subject)",
                 from: prettyFrom(decodeEncodedWords(headerField("From", in: header))),
                 date: parseDate(headerField("Date", in: header)),

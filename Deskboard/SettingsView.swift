@@ -12,9 +12,10 @@ struct SettingsView: View {
             inTouchTab.tabItem { Label("inTouch", systemImage: "checklist") }
             clickUpTab.tabItem { Label("ClickUp", systemImage: "bubble.left.and.bubble.right") }
             spotifyTab.tabItem { Label("Spotify", systemImage: "music.note") }
+            flywalkTab.tabItem { Label("Flywalk", systemImage: "ant") }
             generalTab.tabItem { Label("General", systemImage: "gearshape") }
         }
-        .frame(width: 460)
+        .frame(width: 560)
         .padding(.bottom, 4)
         .preferredColorScheme(Theme.colorScheme)
     }
@@ -35,9 +36,16 @@ struct SettingsView: View {
             TextField("IMAP host", text: $settings.imapHost)
             TextField("User (email address)", text: $settings.imapUser)
             SecureField("Password", text: $settings.imapPassword)
-            Text("Any IMAP server with TLS on port 993, e.g. imap.example.com. The password is stored in the keychain.")
+            TextField("Webmail URL", text: $settings.webmailBase, prompt: Text("https://mail.example.com"))
+            Text("""
+                Any IMAP server with TLS on port 993, e.g. imap.example.com. The password is \
+                stored in the keychain. The webmail URL is the base address of an Open-Xchange \
+                webmail (IONOS, 1&1 and many other hosters run it) and makes the rows clickable; \
+                empty keeps them inert.
+                """)
                 .font(Theme.caption)
                 .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
     }
@@ -105,6 +113,17 @@ struct SettingsView: View {
             Text("Backend URL and API key, minted in the inTouch app under Settings → App & Media → inTouch API.")
                 .font(Theme.caption)
                 .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField("Device board folder", text: $settings.deviceBoardPath,
+                      prompt: Text("~/.intouch-devices"))
+            Text("""
+                Folder of the shared test-device board: one small key=value file per device \
+                (holder, since, purpose). The Test Devices card only reads it. Empty keeps the \
+                card dark.
+                """)
+                .font(Theme.caption)
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
     }
@@ -167,6 +186,22 @@ struct SettingsView: View {
             set: { id in
                 if let screen = windows.screens.first(where: { $0.id == id }) { windows.move(to: screen) }
             })
+    }
+
+    private var flywalkTab: some View {
+        Form {
+            TextField("Project folder", text: $settings.flywalkPath,
+                      prompt: Text("~/Documents/Flywalk"))
+            Text("""
+                Folder of a Flywalk checkout. The widget runs viz/serve.py from there with \
+                that project's own .venv, and ends the process again when you press stop or \
+                quit Deskboard. Empty keeps the card dark.
+                """)
+                .font(Theme.caption)
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
     }
 
     private var generalTab: some View {

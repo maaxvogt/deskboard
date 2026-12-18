@@ -115,6 +115,7 @@ final class ClickUpService {
                             ClickUpMessage(
                                 id: message.id,
                                 channelID: message.channelID,
+                                channelKind: chat.channel.kind,
                                 channelLabel: chat.channel.label,
                                 author: workspace.members[message.author] ?? "Unknown",
                                 text: message.text,
@@ -133,7 +134,7 @@ final class ClickUpService {
     func url(for message: ClickUpMessage) -> URL? {
         guard let workspaceID else { return nil }
         return ClickUpAPI.webURL(
-            workspaceID: workspaceID, channelID: message.channelID, messageID: message.id)
+            workspaceID: workspaceID, channelID: message.channelID, kind: message.channelKind)
     }
 }
 

@@ -4,6 +4,111 @@
 
 ---
 
+## Test-Devices-Widget (13.10.2026, uncommittet)
+
+Neue Karte **„Test Devices"** in Spalte 1 zwischen System und Batteries
+(`Widgets/TestDevices/`): wer gerade welches gemeinsam genutzte Testgerät bedient. Liest
+das Device-Board eines anderen Werkzeugs — ein Ordner mit je einer `key=value`-Datei pro
+Gerät (`holder`, `since`, `purpose`, optional `requested_by`), fehlende Datei = frei, dazu
+eine `roles`-Datei mit den Sessions. Strikt lesend, alle 5 s neu (winzige Dateien, kein
+Reload-Knopf). Zeile: Punkt + Name, Halter (`VETO`; `GAP-FILLER` wird als `AUDIT`
+gezeigt; `free`) + Uhrzeit, darunter der Zweck in einer Zeile (voller Text im Tooltip);
+eine offene Übergabe-Anfrage zeigt eine Sanduhr. Die Sessions stehen klein in der
+Titelzeile (`VETO 58  AUDIT 84`) statt in einer Fußzeile — Spalte 1 hat die Höhe nicht.
+Ordner = Setting `deviceBoardPath` im inTouch-Tab, **Default leer** (öffentliches Repo);
+Max' Wert `~/.intouch-devices` steht nur in den UserDefaults dieses Macs. Neuer Tint
+`tintTestDevices` (alle drei Werte), Demo-Fixtures `Demo.testDevices`.
+Geprüft: Build, Snapshots dark/darkColor mit echten Daten, light mit `--demo`, und das
+Live-Nachladen in einer laufenden Instanz (Eintrag geändert → nach < 14 s sichtbar).
+**Platz:** Karte fest 168 pt. Im 760-pt-Demofenster wird die dritte Batteriezeile knapp
+angeschnitten; bei 1080 pt (BenQ) passt alles, auf dem iPad (≈ 820 pt) noch nicht
+gegengeprüft.
+
+## Aktueller Stand (17.9.2026)
+
+**ClickUp-Deeplink repariert, Mail klickbar, Flywalk-Widget neu (17.9.2026, uncommittet).**
+
+**ClickUp:** Der Klick auf eine Nachricht landete immer auf der Chat-Startseite
+(`app.clickup.com/<ws>/v/c/t/<ws>`). Grund: `/<ws>/v/chat/<channel>` ist keine Route, die
+ClickUp kennt, und unbekannte Routen leiten still dorthin um. Es gibt **zwei** Routen, je
+nach Chat-Art — aus dem Web-Client kopiert: DM/Gruppen-DM `/<ws>/chat/r/<channel>`, Channel
+`/<ws>/v/cn/<channel>`. `ClickUpMessage` trägt dafür jetzt `channelKind`; bei `.unknown`
+entscheidet die ID-Form (`4-…` = Channel). Der geratene `?message=<id>`-Parameter ist raus —
+ein Sprung zur einzelnen Nachricht braucht eine echte „Copy link"-URL zum Nachbauen.
+
+**Mail:** Die Zeilen waren nie klickbar (nur ein `HStack`). Jetzt Button mit Hover wie im
+ClickUp-Widget, Ziel ist die Mail im Webmail. Dafür holt der IMAP-FETCH zusätzlich die
+**UID** (`UID FLAGS BODY.PEEK[…]`), und `Widgets/Email/WebmailLink.swift` baut den
+Open-Xchange-Deeplink. Neuer Settings-Wert `webmailBase` (Default leer → Zeilen inert).
+**Offen:** die OX-Fragment-Form ist die übliche, aber gegen ein echtes IONOS-Login noch
+nicht getestet — wenn sie nicht auf der Mail landet, eine URL aus der Adresszeile holen.
+
+**Flywalk-Widget** (`Widgets/Flywalk/`): die Fliege live im Dashboard, Kamera fährt mit.
+Gerechnet wird in einem Fremdprozess des Flywalk-Projekts (`viz/serve.py`, dort neu), der
+offscreen rendert und Bild + Gangmaße per HTTP auf `127.0.0.1:8787` legt. Das Widget besitzt
+den Prozess: Start-Knopf startet, Stopp eskaliert `/quit` → SIGTERM → SIGKILL, App-Ende nimmt
+ihn synchron mit. Rechenlast-Bremsen: Echtzeitdeckel, „niemand holt Bilder → nicht rechnen",
+und ein Selbstende nach 30 min. Die Karte zeigt laufend, was sie kostet (CPU-Anteil,
+Echtzeitfaktor). Preset-Menü kommt vom Server (`/presets`), damit im öffentlichen Repo keine
+Namen aus dem privaten Projekt stehen. Neuer Settings-Tab „Flywalk" mit dem Projektpfad
+(Default leer). Platz: zweite Spalte unter Claude Code, feste Höhe 300. Spalte 1 wurde
+probiert und verworfen — dort laufen Uhr/System/Batterien schon ohne die Karte fast bis zum
+Rand, mit ihr quetscht es das Layout (im Mac-Fenster bei 742 pt Höhe schneidet es oben und
+unten ab, erst ab 1080 pt passt es).
+
+**Settings-Fenster (17.9.2026):** Mit dem achten Tab („Flywalk") passte die Tab-Leiste nicht
+mehr in die festen 460 pt — die hinteren Tabs verloren ihr Label, „General" war nur noch ein
+angeschnittener Kreis. Breite jetzt 560 pt; die beiden neuen Hilfetexte haben
+`.fixedSize(horizontal: false, vertical: true)`, ohne das zogen sie die natürliche Fensterbreite
+auf 900 pt und quetschten die Formularspalten. Neu dafür: `--settings` nimmt das
+Einstellungsfenster statt des Dashboards auf (Titel = ausgewählter Tab, deshalb wird es über
+„nicht Deskboard" gefunden); geöffnet wird es über `openSettings()` aus `DashboardView` —
+`NSApp.sendAction(showSettingsWindow:)` tut in macOS 26 nichts.
+
+**Usage-429 (17.9.2026, kein Defekt):** Das Claude-Widget zeigte „Usage API error 429". Ursache
+waren die zwölf App-Starts dieser Sitzung, jeder feuert sofort gegen `/api/oauth/usage`. Im Log
+belegt: 429 um 12:06 und 12:07, um 12:09:30 wieder „Session=33 % | Week · all=59 %". Der
+Fehlertext erscheint nur, solange `limits` leer ist — also nur direkt nach einem Start. Offen
+als mögliche Härtung: ein einmaliger Retry nach kurzer Wartezeit statt sofort Fehlertext.
+
+**Flüssige Vorschau (17.9.2026):** Die Vorschau ruckelte, weil zwei Engpässe hintereinander
+lagen: der Server rechnete 12 Bilder je Sekunde *Simulationszeit* (bei Faktor 0,44 also gut
+5 auf der Wanduhr) und das Widget pollte alle 250 ms, zeigte also höchstens 4. Jetzt hält
+`/frame.jpg?after=<n>` die Antwort zurück, bis ein neueres Bild da ist (Nummer im Header
+`X-Frame`, 204 nach zwei Sekunden) — ein Abruf je erzeugtem Bild, keines doppelt, keines
+verpasst. Gemessen mit dem `swiftc`-Harness gegen den echten Service, je 20 s:
+
+| `--fps` | gezeichnet | erzeugt | CPU | Echtzeitfaktor |
+|---|---|---|---|---|
+| 12 (vorher, mit Polling) | ~4 /s | 5,3 /s | 0,34 | 0,45 |
+| 30 | 13,5 /s | 13,5 /s | 0,41 | 0,447 |
+| 45 | 20,0 /s | 20,0 /s | 0,41 | 0,439 |
+| 60 | 25,4 /s | 25,4 /s | 0,40 | 0,407 |
+| 45 bei 640×480 | 18,3 /s | 18,3 /s | 0,44 | 0,403 |
+
+Rendern und JPEG kosten neben einem Hirnschritt fast nichts — bezahlt wird mit
+Simulationsgeschwindigkeit, nicht mit Last. Default jetzt `--fps 45` und 640×480, weil die
+Karte seit dem Umbau groß genug ist, dass 480×360 sichtbar weich wird.
+
+**Kalender entfernt (17.9.2026, auf Ansage):** `Widgets/Calendar/` gelöscht, dazu
+`Demo.calendarEntries`, `Theme.tintCalendar` und die beiden
+`INFOPLIST_KEY_NSCalendars…`-Einträge aus den Specs — die App fragt damit keine
+EventKit-Berechtigung mehr an. Layout jetzt: Claude Code wieder über die volle Höhe, die
+Fliege oben in Spalte 3 über Spotify und Reminders. README-Widgettabelle nachgezogen
+(Kalenderzeile raus, ClickUp und Flywalk rein — Flywalk bewusst neutral beschrieben, die
+Karte spricht mit jedem lokalen HTTP-Dienst, der die drei Endpunkte liefert).
+
+**Verifiziert (17.9.2026):** Build grün. ClickUp- und Webmail-URLs aus den echten Quelldateien
+gegen ein `swiftc`-Harness — die beiden ClickUp-Formen kommen zeichengleich mit den aus dem
+Web-Client kopierten Links heraus. Flywalk: `/status`, `/presets`, `/frame.jpg` des laufenden
+Servers durch die echten `Decodable`-Typen dekodiert; Lebenszyklus mit demselben Harness
+gefahren (Start → `starting` → Bilder → `stop()` → Prozess weg, `pgrep` leer). Im echten App-Lauf
+(`--flywalk-start --snapshot-after=110`) steht die Fliege in der Karte, Fußzeile „0,68 mm/s ·
+6/6 Beine · Tripod +0,02 · 4 Hz" und „38 % CPU · 0,42× Echtzeit"; nach dem App-Ende kein
+Simulationsprozess mehr offen. Leerlaufbremse gemessen: 34 % CPU laufend → 0,0 % ohne Abrufe.
+
+---
+
 ## Aktueller Stand (11.9.2026)
 
 **Externe Laufwerke im System-Widget (11.9.2026, uncommittet):** Unter der „Disk"-Zeile

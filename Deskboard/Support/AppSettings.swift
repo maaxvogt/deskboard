@@ -22,6 +22,14 @@ final class AppSettings {
     var imapHost: String { didSet { UserDefaults.standard.set(imapHost, forKey: "imapHost") } }
     var imapUser: String { didSet { UserDefaults.standard.set(imapUser, forKey: "imapUser") } }
     var imapPassword: String { didSet { KeychainHelper.set(imapPassword, for: "imapPassword") } }
+    /// Base URL of the webmail that opens when a mail row is clicked, e.g.
+    /// `https://mail.example.com`. Empty means the rows stay inert.
+    var webmailBase: String { didSet { UserDefaults.standard.set(webmailBase, forKey: "webmailBase") } }
+
+    // MARK: Flywalk
+    /// Checkout of the Flywalk project. The widget runs `viz/serve.py` from
+    /// there with that project's own `.venv`; empty means the card stays dark.
+    var flywalkPath: String { didSet { UserDefaults.standard.set(flywalkPath, forKey: "flywalkPath") } }
 
     // MARK: GitHub
     var githubUser: String { didSet { UserDefaults.standard.set(githubUser, forKey: "githubUser") } }
@@ -35,6 +43,9 @@ final class AppSettings {
     // MARK: inTouch
     var inTouchAPIBase: String { didSet { UserDefaults.standard.set(inTouchAPIBase, forKey: "inTouchAPIBase") } }
     var inTouchKey: String { didSet { KeychainHelper.set(inTouchKey, for: "inTouchKey") } }
+    /// Folder of a shared test-device board (one `key=value` file per device, written by
+    /// an external tool). Only read; empty keeps the Test Devices card dark.
+    var deviceBoardPath: String { didSet { UserDefaults.standard.set(deviceBoardPath, forKey: "deviceBoardPath") } }
 
     // MARK: ClickUp
     /// Personal API token (`pk_…`) from ClickUp → Settings → Apps.
@@ -67,11 +78,14 @@ final class AppSettings {
         imapHost = d.string(forKey: "imapHost") ?? ""
         imapUser = d.string(forKey: "imapUser") ?? ""
         imapPassword = Self.secret("imapPassword") ?? ""
+        webmailBase = d.string(forKey: "webmailBase") ?? ""
+        flywalkPath = d.string(forKey: "flywalkPath") ?? ""
         githubUser = d.string(forKey: "githubUser") ?? ""
         githubToken = Self.secret("githubToken") ?? ""
         repoScanRoots = d.stringArray(forKey: "repoScanRoots") ?? ["~/Documents"]
         inTouchAPIBase = d.string(forKey: "inTouchAPIBase") ?? ""
         inTouchKey = Self.secret("inTouchKey") ?? ""
+        deviceBoardPath = d.string(forKey: "deviceBoardPath") ?? ""
         clickupToken = Self.secret("clickupToken") ?? ""
         clickupWorkspaceID = d.string(forKey: "clickupWorkspaceID") ?? ""
         spotifyClientID = d.string(forKey: "spotifyClientID") ?? ""

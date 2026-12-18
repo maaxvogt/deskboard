@@ -42,6 +42,8 @@ struct ClickUpChannel {
 struct ClickUpMessage: Identifiable {
     let id: String
     let channelID: String
+    /// Decides which web route opens this chat — see `ClickUpAPI.webURL`.
+    let channelKind: ClickUpChatKind
     let channelLabel: String?
     let author: String
     let text: String
@@ -169,6 +171,7 @@ struct ClickUpAPI {
             return ClickUpMessage(
                 id: id,
                 channelID: channelID,
+                channelKind: .unknown,
                 channelLabel: nil,
                 author: string(raw["user_id"])
                     ?? string((raw["user"] as? [String: Any])?["id"])
@@ -199,15 +202,28 @@ struct ClickUpAPI {
 
     // MARK: - Web links
 
-    /// Deep link into the ClickUp web app for one chat. The chat view is not
-    /// part of the documented API, so the shape lives here alone: one place to
-    /// fix if ClickUp changes it.
-    static func webURL(workspaceID: String, channelID: String, messageID: String? = nil) -> URL? {
-        var components = URLComponents(string: "https://app.clickup.com/\(workspaceID)/v/chat/\(channelID)")
-        if let messageID {
-            components?.queryItems = [URLQueryItem(name: "message", value: messageID)]
+    /// Deep link into the ClickUp web app for one chat. Not part of the
+    /// documented API, so the shapes live here alone — both were copied out of
+    /// the running web app on 17.9.2026 and differ by chat kind:
+    ///
+    ///     DM / group DM   https://app.clickup.com/<workspace>/chat/r/<channel>
+    ///     Channel         https://app.clickup.com/<workspace>/v/cn/<channel>
+    ///
+    /// A route ClickUp does not know redirects to the workspace chat home
+    /// instead of reporting an error, so a wrong shape looks like "the wrong
+    /// chat opened". When the kind is unknown, the id decides: channel ids are
+    /// `4-<list>-8`, DM ids start with the workspace prefix.
+    static func webURL(workspaceID: String, channelID: String, kind: ClickUpChatKind) -> URL? {
+        let route: String
+        switch kind {
+        case .channel:
+            route = "v/cn"
+        case .dm, .groupDM:
+            route = "chat/r"
+        case .unknown:
+            route = channelID.hasPrefix("4-") ? "v/cn" : "chat/r"
         }
-        return components?.url
+        return URL(string: "https://app.clickup.com/\(path: workspaceID)/\(route)/\(path: channelID)")
     }
 
     // MARK: - Transport

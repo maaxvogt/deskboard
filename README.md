@@ -18,10 +18,11 @@ its own — everything it shows comes from services you already use.
 | **System** | CPU, memory, disk, network throughput of this Mac | Mach / IOKit / `getifaddrs`, sampled every 3 s |
 | **Batteries** | Mac battery plus paired iPad/iPhone levels | IOKit; iOS devices via [libimobiledevice](https://libimobiledevice.org) (USB or Finder Wi-Fi sync) |
 | **Claude Code** | Live Claude Code sessions (running / waiting / done), `/usage` rate-limit bars, today's token totals | A small status API you host (contract below), the local Claude Code login, local transcripts |
-| **Calendar** | Next 7 days from every calendar in the macOS Calendar app | EventKit, read-only |
 | **Spotify** | What is playing on any of your devices: artwork, track, progress, previous / play-pause / next | Spotify Web API with your own developer app (PKCE login); controls need Premium |
 | **Reminders** | Checklists you can tick off, add to, and clear of completed items | inTouch reminders add-on (`X-API-Key`), optional |
-| **Mail** | Newest inbox messages and unread count | Built-in minimal IMAP client, read-only (`EXAMINE`, `BODY.PEEK`) |
+| **Mail** | Newest inbox messages and unread count; a click opens the message in your webmail | Built-in minimal IMAP client, read-only (`EXAMINE`, `BODY.PEEK`) |
+| **ClickUp** | Unread chat messages across your workspace; a click opens that chat | ClickUp Chat API v3 with a personal token, read-only |
+| **Flywalk** | A physics simulation rendered live, with start / stop and what it is costing | Any local HTTP source that serves frames and a status JSON (see below); off until you start it |
 | **GitHub** | Your open pull requests and recent activity | GitHub REST API with a PAT or your `gh` CLI login |
 
 Widgets whose service is not configured show a one-line hint instead of an error.
@@ -44,7 +45,7 @@ open build/Build/Products/Debug/Deskboard.app   # or open Deskboard.xcodeproj in
 
 The `.xcodeproj` is generated and not checked in; `project.yml` is the source of truth.
 Without a signing team the app is signed "to run locally", which works but makes macOS
-ask for Calendar access again after every rebuild. To sign with your own team, copy
+ask for permissions again after every rebuild. To sign with your own team, copy
 `project.local.yml.example` to `project.local.yml` (gitignored), enter your Team ID and
 generate with `xcodegen generate --spec project.local.yml`.
 
@@ -60,12 +61,26 @@ UserDefaults, every secret in the macOS Keychain under the service
 | Mail | IMAP host, user, password (TLS on port 993) |
 | GitHub | Username + PAT (classic with `repo`, or fine-grained read). Leave the token empty to reuse `gh auth token`. |
 | inTouch | Backend URL + API key |
+| ClickUp | Personal API token + workspace ID (optional) |
 | Spotify | Client ID of your own Spotify app + Connect button (see below) |
+| Flywalk | Folder of the project whose `viz/serve.py` the widget runs (see below) |
 | General | Weather city, appearance (Auto / Light / Dark / Dark Color), start in full screen, display |
 
 **Full screen & displays.** Deskboard enters native macOS full screen on launch (toggle in
 General) and remembers which display it was on. Move it with the Display picker in
 Settings or ⇧⌘M (View → Move to Next Display).
+
+### Flywalk widget
+
+Shows a long-running simulation as a live picture without keeping it running. Point the
+setting at a project folder and the widget starts `<folder>/.venv/bin/python viz/serve.py
+--port 8787` when you press play, reads `/status`, `/presets` and `/frame.jpg` from
+`127.0.0.1`, and ends the process again on stop or when Deskboard quits — `/quit` first,
+then SIGTERM, then SIGKILL. The card shows the process's own CPU share, so what it costs is
+never a guess. Nothing runs until you press play.
+
+Any program that serves those three endpoints works; the one this was built for is a
+whole-connectome fly simulation.
 
 ### Spotify widget
 

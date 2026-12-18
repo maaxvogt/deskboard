@@ -4,6 +4,10 @@ import SwiftUI
 /// second display. Left to right: ambient info, Claude sessions, planning,
 /// communication.
 struct DashboardView: View {
+    #if DEBUG
+    @Environment(\.openSettings) private var openSettings
+    #endif
+
     var body: some View {
         HStack(spacing: Theme.gridSpacing) {
             VStack(spacing: Theme.gridSpacing) {
@@ -11,6 +15,8 @@ struct DashboardView: View {
                     .frame(maxHeight: .infinity)
                 SystemMonitorWidget()
                     .frame(maxHeight: .infinity)
+                TestDevicesWidget()
+                    .frame(height: 168)
                 DeviceBatteryWidget()
                     .frame(height: 128)
             }
@@ -18,7 +24,7 @@ struct DashboardView: View {
             ClaudeSessionsWidget()
 
             VStack(spacing: Theme.gridSpacing) {
-                CalendarWidget()
+                FlywalkWidget()
                     .frame(maxHeight: .infinity)
                 SpotifyWidget()
                     .frame(height: 136)
@@ -39,6 +45,15 @@ struct DashboardView: View {
         .background(Theme.background)
         .background(WindowAccessor())
         .preferredColorScheme(Theme.colorScheme)
+        #if DEBUG
+        // Verification aid: `--settings` opens the settings window so
+        // `--snapshot` can shoot it (see `DebugSnapshot`).
+        .task {
+            guard ProcessInfo.processInfo.arguments.contains("--settings") else { return }
+            try? await Task.sleep(for: .seconds(1))
+            openSettings()
+        }
+        #endif
     }
 }
 
